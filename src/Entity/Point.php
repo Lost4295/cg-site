@@ -53,19 +53,15 @@ use Symfony\Component\Validator\Constraints as Assert;
                 description: 'Points créés',
                 content: new ArrayObject(['application/json' => new MediaType(schema: new ArrayObject(self::BATCH_RESPONSE_SCHEMA))]),
             ),
-            '422' => new OpenApiResponse(description: 'Rien n\'a été créé : liste des erreurs'),
+            '422' => new OpenApiResponse(description: 'Rien n\'a été créé : liste des erreurs. Pour un tableau, batch_index indique le bloc (index à partir de 0) et line le membre (à partir de 1).'),
         ],
-        summary: 'Crée des entrées de point pour plusieurs utilisateurs en même temps (tout ou rien, max 500 lignes)',
+        summary: 'Crée des points avec un objet ou un tableau d\'objets (tout ou rien, max 500 membres au total)',
         requestBody: new RequestBody(
             content: new ArrayObject([
                 'application/json' => new MediaType(schema: new ArrayObject([
-                    'type' => 'object',
-                    'required' => ['points', 'members'],
-                    'properties' => [
-                        'points' => ['type' => 'number', 'example' => 1],
-                        'reason' => ['type' => 'string', 'example' => 'lorem ipsum'],
-                        'members' => ['type' => 'array', 'items' => ['type' => 'string', 'format' => 'email'], 'example' => ['mail1@example.com', 'mail2@example.com']],
-                        'guild_id' => ['type' => 'string', 'description' => 'Requis seulement si vous appartenez à plusieurs guildes.'],
+                    'oneOf' => [
+                        self::BATCH_REQUEST_SCHEMA,
+                        ['type' => 'array', 'minItems' => 1, 'items' => self::BATCH_REQUEST_SCHEMA],
                     ],
                 ])),
             ]),
@@ -273,21 +269,19 @@ use Symfony\Component\Validator\Constraints as Assert;
         ),
     ])]
 #[Delete(
-    security: "is_granted('ROLE_SUPER_ADMIN')",
     openapi: new OpenApiOperation(
-        summary: 'Supprime un point.',
         responses: [
             '204' => new OpenApiResponse(description: 'Le point a été supprimé.'),
             '403' => new OpenApiResponse(description: 'Accès refusé : réservé aux super-administrateurs.'),
             '404' => new OpenApiResponse(description: 'Aucun point ne correspond à cet identifiant.'),
             '500' => new OpenApiResponse(description: 'Erreur interne du serveur.'),
         ],
+        summary: 'Supprime un point.',
     ),
+    security: "is_granted('ROLE_SUPER_ADMIN')",
 )]
 #[Patch(
-    securityPostDenormalize: "is_granted('ROLE_SUPER_ADMIN') or user.hasGuild(object.getGuildId())",
     openapi: new OpenApiOperation(
-        summary: 'Modifie partiellement un point.',
         responses: [
             '200' => new OpenApiResponse(description: 'Le point a été modifié.'),
             '400' => new OpenApiResponse(description: 'Requête invalide (corps mal formé ou types incorrects).'),
@@ -295,24 +289,24 @@ use Symfony\Component\Validator\Constraints as Assert;
             '422' => new OpenApiResponse(description: 'Les données ne respectent pas les contraintes de validation.'),
             '500' => new OpenApiResponse(description: 'Erreur interne du serveur.'),
         ],
+        summary: 'Modifie partiellement un point.',
     ),
+    securityPostDenormalize: "is_granted('ROLE_SUPER_ADMIN') or user.hasGuild(object.getGuildId())",
 )]
 #[Post(
-    securityPostValidation: "is_granted('ROLE_SUPER_ADMIN') or user.hasGuild(object.getGuildId())",
     openapi: new OpenApiOperation(
-        summary: 'Crée un point.',
         responses: [
             '201' => new OpenApiResponse(description: 'Le point a été créé.'),
             '400' => new OpenApiResponse(description: 'Requête invalide (corps mal formé ou types incorrects).'),
             '422' => new OpenApiResponse(description: 'Les données ne respectent pas les contraintes de validation.'),
             '500' => new OpenApiResponse(description: 'Erreur interne du serveur.'),
         ],
+        summary: 'Crée un point.',
     ),
+    securityPostValidation: "is_granted('ROLE_SUPER_ADMIN') or user.hasGuild(object.getGuildId())",
 )]
 #[Put(
-    securityPostDenormalize: "is_granted('ROLE_SUPER_ADMIN') or user.hasGuild(object.getGuildId())",
     openapi: new OpenApiOperation(
-        summary: 'Remplace un point.',
         responses: [
             '200' => new OpenApiResponse(description: 'Le point a été remplacé.'),
             '400' => new OpenApiResponse(description: 'Requête invalide (corps mal formé ou types incorrects).'),
@@ -320,10 +314,23 @@ use Symfony\Component\Validator\Constraints as Assert;
             '422' => new OpenApiResponse(description: 'Les données ne respectent pas les contraintes de validation.'),
             '500' => new OpenApiResponse(description: 'Erreur interne du serveur.'),
         ],
+        summary: 'Remplace un point.',
     ),
+    securityPostDenormalize: "is_granted('ROLE_SUPER_ADMIN') or user.hasGuild(object.getGuildId())",
 )]
 class Point
 {
+    public const BATCH_REQUEST_SCHEMA = [
+        'type' => 'object',
+        'required' => ['points', 'members'],
+        'properties' => [
+            'points' => ['type' => 'number', 'example' => 1],
+            'reason' => ['type' => 'string', 'example' => 'lorem ipsum'],
+            'members' => ['type' => 'array', 'minItems' => 1, 'items' => ['type' => 'string', 'format' => 'email'], 'example' => ['mail1@example.com', 'mail2@example.com']],
+            'guild_id' => ['type' => 'string', 'description' => 'Requis seulement si vous appartenez à plusieurs guildes.'],
+        ],
+    ];
+
     public const BATCH_RESPONSE_SCHEMA = [
         'type' => 'object',
         'properties' => [

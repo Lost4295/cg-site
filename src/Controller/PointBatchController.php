@@ -28,33 +28,51 @@ final class PointBatchController extends AbstractController
 
     public function batch(Request $request): JsonResponse
     {
-        $data = json_decode($request->getContent(), true);
-        if (!is_array($data)) {
+        $data = json_decode($request->getContent());
+        if (!$data instanceof \stdClass && !is_array($data)) {
             throw new BadRequestHttpException('Invalid JSON body.');
         }
 
-        $members = $data['members'] ?? null;
-        if (!is_array($members) || [] === $members || !array_is_list($members)) {
-            throw new BadRequestHttpException('"members" must be a non-empty list of emails.');
+        $isList = is_array($data);
+        $batches = $isList ? $data : [$data];
+        if ([] === $batches) {
+            throw new BadRequestHttpException('The batch must not be empty.');
         }
-        if (!is_numeric($data['points'] ?? null)) {
-            throw new BadRequestHttpException('"points" must be a number.');
-        }
-        $reason = $data['reason'] ?? "Aucune raison fournie";
-        if (null !== $reason && !is_string($reason)) {
-            throw new BadRequestHttpException('"reason" must be a string.');
-        }
-        $guildId = $data['guild_id']  ??null;
-        if (null !== $guildId && !is_string($guildId)) {
-            throw new BadRequestHttpException('"guild_id" must be a string.');
-        }
-
         $rows = [];
-        foreach ($members as $index => $email) {
-            $rows[] = ['line' => $index + 1, 'email' => $email, 'points' => (float) $data['points'], 'reason' => $reason];
+        foreach ($batches as $batchIndex => $batch) {
+            $prefix = $isList ? sprintf('Batch %d: ', $batchIndex) : '';
+            if (!$batch instanceof \stdClass) {
+                throw new BadRequestHttpException($prefix.'Expected an object.');
+            }
+            $members = $batch->members ?? null;
+            if (!is_array($members) || [] === $members) {
+                throw new BadRequestHttpException($prefix.'"members" must be a non-empty list of emails.');
+            }
+            if (!is_numeric($batch->points ?? null)) {
+                throw new BadRequestHttpException($prefix.'"points" must be a number.');
+            }
+            $reason = $batch->reason ?? "Aucune raison fournie";
+            if (null !== $reason && !is_string($reason)) {
+                throw new BadRequestHttpException($prefix.'"reason" must be a string.');
+            }
+            $guildId = $batch->guild_id ?? null;
+            if (null !== $guildId && !is_string($guildId)) {
+                throw new BadRequestHttpException($prefix.'"guild_id" must be a string.');
+            }
+            if (count($rows) + count($members) > self::MAX_ROWS) {
+                throw new BadRequestHttpException(sprintf('A batch cannot contain more than %d rows.', self::MAX_ROWS));
+            }
+            $guildId = $this->resolveGuildId($guildId);
+            foreach ($members as $index => $email) {
+                $row = ['line' => $index + 1, 'email' => $email, 'points' => (float) $batch->points, 'reason' => $reason, 'guild_id' => $guildId];
+                if ($isList) {
+                    $row['batch_index'] = $batchIndex;
+                }
+                $rows[] = $row;
+            }
         }
 
-        return $this->createPoints($rows, $this->resolveGuildId($guildId));
+        return $this->createPoints($rows);
     }
 
     public function batchCsv(Request $request): JsonResponse
@@ -72,8 +90,13 @@ final class PointBatchController extends AbstractController
         }
 
         $rows = $this->parseCsv($file);
+        $guildId = $this->resolveGuildId($guildId);
+        foreach ($rows as &$row) {
+            $row['guild_id'] = $guildId;
+        }
+        unset($row);
 
-        return $this->createPoints($rows, $this->resolveGuildId($guildId));
+        return $this->createPoints($rows);
     }
 
     /** @return list<array{line: int, email: mixed, points: mixed, reason: ?string}> */
@@ -145,8 +168,8 @@ final class PointBatchController extends AbstractController
         return $guildId;
     }
 
-    /** @param list<array{line: int, email: mixed, points: mixed, reason: ?string, invalid?: string}> $rows */
-    private function createPoints(array $rows, string $guildId): JsonResponse
+    /** @param list<array{line: int, email: mixed, points: mixed, reason: ?string, guild_id: string, batch_index?: int, invalid?: string}> $rows */
+    private function createPoints(array $rows): JsonResponse
     {
         if (count($rows) > self::MAX_ROWS) {
             throw new BadRequestHttpException(sprintf('A batch cannot contain more than %d rows.', self::MAX_ROWS));
@@ -184,7 +207,7 @@ final class PointBatchController extends AbstractController
                     ->setUser($user)
                     ->setPoints($row['points'])
                     ->setReason($row['reason'])
-                    ->setGuildId($guildId);
+                    ->setGuildId($row['guild_id']);
                 $violations = $this->validator->validate($point);
                 if (count($violations) > 0) {
                     $error = $violations[0]->getMessage();
@@ -193,7 +216,11 @@ final class PointBatchController extends AbstractController
                 }
             }
             if (null !== $error) {
-                $errors[] = ['line' => $row['line'], 'email' => is_string($row['email']) ? $row['email'] : null, 'error' => $error];
+                $entry = ['line' => $row['line'], 'email' => is_string($row['email']) ? $row['email'] : null, 'error' => $error];
+                if (isset($row['batch_index'])) {
+                    $entry['batch_index'] = $row['batch_index'];
+                }
+                $errors[] = $entry;
             }
         }
 

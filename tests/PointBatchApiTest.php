@@ -111,6 +111,81 @@ final class PointBatchApiTest extends ApiTestCase
         $this->assertStatus(400);
     }
 
+    public function testBatchAcceptsMultipleGroupsWithDifferentGuilds(): void
+    {
+        $admin = $this->createUser('admin@test.fr', ['ROLE_ADMIN'], [self::GUILD_A, self::GUILD_B]);
+        $this->createUser('b@test.fr');
+        $this->createUser('c@test.fr');
+        $this->createUser('d@test.fr');
+        $this->authenticate($admin);
+
+        $data = $this->json('/api/points/batch', [
+            ['points' => 0.5, 'reason' => 'Participation', 'guild_id' => self::GUILD_A, 'members' => ['b@test.fr', 'C@test.fr']],
+            ['points' => 1, 'reason' => 'Organisation', 'guild_id' => self::GUILD_B, 'members' => ['d@test.fr']],
+        ]);
+
+        $this->assertStatus(201);
+        $this->assertSame(3, $data['created']);
+        $this->assertSame(['b@test.fr', 'c@test.fr', 'd@test.fr'], array_column($data['points'], 'email'));
+        $this->assertEquals([0.5, 0.5, 1], array_column($data['points'], 'points'));
+        $this->assertSame(['Participation', 'Participation', 'Organisation'], array_column($data['points'], 'reason'));
+        $this->assertSame([self::GUILD_A, self::GUILD_A, self::GUILD_B], array_column($data['points'], 'guildId'));
+        $this->assertSame(3, $this->countPoints());
+    }
+
+    public function testMultipleGroupsAreAllOrNothingAndIdentifyErrors(): void
+    {
+        $this->authenticate($this->createUser('admin@test.fr'));
+        $this->createUser('b@test.fr');
+
+        $data = $this->json('/api/points/batch', [
+            ['points' => 1, 'members' => ['b@test.fr']],
+            ['points' => 2, 'members' => ['b@test.fr', 'ghost@test.fr']],
+        ]);
+
+        $this->assertStatus(422);
+        $this->assertSame(1, $data['errors'][0]['batch_index']);
+        $this->assertSame(2, $data['errors'][0]['line']);
+        $this->assertSame('ghost@test.fr', $data['errors'][0]['email']);
+        $this->assertSame(0, $this->countPoints());
+    }
+
+    public function testMultipleGroupsCheckEveryGuildAndBodyBeforeCreatingPoints(): void
+    {
+        $this->authenticate($this->createUser('admin@test.fr'));
+        $this->createUser('b@test.fr');
+        $valid = ['points' => 1, 'members' => ['b@test.fr']];
+
+        $this->json('/api/points/batch', [$valid, $valid + ['guild_id' => self::GUILD_B]]);
+        $this->assertStatus(403);
+        $this->assertSame(0, $this->countPoints());
+
+        $this->json('/api/points/batch', [$valid, ['points' => 'bad', 'members' => ['b@test.fr']]]);
+        $this->assertStatus(400);
+        $this->assertSame(0, $this->countPoints());
+
+        $this->json('/api/points/batch', [$valid, []]);
+        $this->assertStatus(400);
+        $this->json('/api/points/batch', []);
+        $this->assertStatus(400);
+    }
+
+    public function testMultipleGroupsLimitCountsAllMembers(): void
+    {
+        $this->authenticate($this->createUser('admin@test.fr'));
+        $this->createUser('b@test.fr');
+        $group = ['points' => 1, 'members' => array_fill(0, 250, 'b@test.fr')];
+
+        $this->json('/api/points/batch', [$group, $group, ['points' => 1, 'members' => ['b@test.fr']]]);
+        $this->assertStatus(400);
+        $this->assertSame(0, $this->countPoints());
+
+        $data = $this->json('/api/points/batch', [$group, $group]);
+        $this->assertStatus(201);
+        $this->assertSame(500, $data['created']);
+        $this->assertSame(500, $this->countPoints());
+    }
+
     public function testCsvWithCommaAndSemicolon(): void
     {
         $admin = $this->createUser('admin@test.fr');
