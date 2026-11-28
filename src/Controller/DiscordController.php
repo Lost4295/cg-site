@@ -161,10 +161,10 @@ final class DiscordController extends AbstractController
             $user->setDateInscr(new DateTime());
             $user->setVisibility(false);
             $user->setIsAdmin(false);
+            $user->setEmail($discordUser->email);
         }
 
         $user->setPseudo($discordUser->username);
-        $user->setEmail($discordUser->email);
         $user->setAvatar($discordUser->avatar);
 
         $em->persist($user);
