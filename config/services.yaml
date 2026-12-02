@@ -29,7 +29,7 @@ services:
 
     Symfony\Component\HttpFoundation\Session\Storage\Handler\PdoSessionHandler:
         arguments:
-            - '@=service("doctrine.dbal.default_connection").getNativeConnection()'
+            - '%env(DATABASE_URL)%'
             - { db_table: 'sessions' }
 
     App\Controller\ImagesController:
