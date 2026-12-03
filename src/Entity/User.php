@@ -300,7 +300,7 @@ class User implements PasswordAuthenticatedUserInterface, UserInterface
     #[Ignore]
     public function getUserIdentifier(): string
     {
-        return $this->email;
+        return $this->email??$this->pseudo;
     }
 
     /**
