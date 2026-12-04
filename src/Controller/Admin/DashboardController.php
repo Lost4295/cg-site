@@ -3,6 +3,8 @@
 namespace App\Controller\Admin;
 
 use App\Entity\GuildInformation;
+use App\Entity\Date;
+use App\Entity\Point;
 use App\Entity\User;
 use App\Form\AddAdminType;
 use App\Form\AddAPIUserType;
@@ -29,10 +31,75 @@ use Symfony\Component\Security\Core\User\UserInterface;
 #[AdminDashboard(routePath: '/admin', routeName: 'admin')]
 class DashboardController extends AbstractDashboardController
 {
+    public function __construct(private readonly EntityManagerInterface $entityManager)
+    {
+    }
+
     public function index(): Response
     {
+        $user = $this->getUser();
+        if (!$user instanceof User) {
+            throw $this->createAccessDeniedException();
+        }
 
-        return $this->render('admin/dashboard.html.twig');
+        $ids = array_values(array_unique($user->getGuildIds()));
+        $guilds = [];
+        $recentPoints = [];
+        $upcomingDates = [];
+        $em = $this->entityManager;
+
+        if ($ids !== []) {
+            $names = [];
+            foreach ($em->getRepository(GuildInformation::class)->findBy(['guild_id' => $ids]) as $guild) {
+                $names[$guild->getGuildId()] = $guild->getName();
+            }
+
+            $totals = $em->getRepository(Point::class)->createQueryBuilder('p')
+                ->select('p.guild_id AS guildId, COUNT(p.id) AS assignments, COUNT(DISTINCT u.id) AS recipients, SUM(p.points) AS points')
+                ->join('p.user', 'u')
+                ->where('p.guild_id IN (:guilds)')
+                ->setParameter('guilds', $ids)
+                ->groupBy('p.guild_id')
+                ->getQuery()->getArrayResult();
+            $totalsByGuild = [];
+            foreach ($totals as $total) {
+                $totalsByGuild[$total['guildId']] = $total;
+            }
+            foreach ($ids as $id) {
+                $guilds[$id] = [
+                    'name' => $names[$id] ?? 'Guilde inconnue',
+                    'assignments' => (int) ($totalsByGuild[$id]['assignments'] ?? 0),
+                    'recipients' => (int) ($totalsByGuild[$id]['recipients'] ?? 0),
+                    'points' => (float) ($totalsByGuild[$id]['points'] ?? 0),
+                ];
+            }
+
+            $recentPoints = $em->getRepository(Point::class)->createQueryBuilder('p')
+                ->addSelect('u')
+                ->join('p.user', 'u')
+                ->where('p.guild_id IN (:guilds)')
+                ->setParameter('guilds', $ids)
+                ->orderBy('p.date', 'DESC')
+                ->addOrderBy('p.id', 'DESC')
+                ->setMaxResults(10)
+                ->getQuery()->getResult();
+
+            $upcomingDates = $em->getRepository(Date::class)->createQueryBuilder('d')
+                ->where('d.guild_id IN (:guilds)')
+                ->andWhere('d.dateDebut >= :now')
+                ->setParameter('guilds', $ids)
+                ->setParameter('now', new \DateTime())
+                ->orderBy('d.dateDebut', 'ASC')
+                ->addOrderBy('d.id', 'ASC')
+                ->setMaxResults(5)
+                ->getQuery()->getResult();
+        }
+
+        return $this->render('admin/dashboard.html.twig', [
+            'guilds' => $guilds,
+            'recent_points' => $recentPoints,
+            'upcoming_dates' => $upcomingDates,
+        ]);
     }
 
     public function configureDashboard(): Dashboard
@@ -90,14 +157,14 @@ class DashboardController extends AbstractDashboardController
         $builder = $this->createFormBuilder()
             ->add('file', FileType::class, [
                 'label' => 'Fichier CSV',
-                'attr' => ['accept' => '.csv,text/csv'],
+                'attr' => ['accept' => '.csv,text/csv', 'class' => 'form-control mb-3'],
                 'constraints' => [
                     new Assert\NotNull(message: 'Veuillez choisir un fichier CSV.'),
                     new Assert\File(
                         maxSize: '1M',
+                        mimeTypes: ['text/plain', 'text/csv', 'application/csv', 'text/x-csv', 'text/x-comma-separated-values', 'application/vnd.ms-excel'],
                         maxSizeMessage: 'Le fichier CSV ne doit pas dépasser 1 Mo.',
                         mimeTypesMessage: 'Veuillez choisir un fichier CSV valide.',
-                        extensions: ['csv' => ['text/plain', 'text/csv', 'application/csv', 'text/x-csv', 'text/x-comma-separated-values', 'application/vnd.ms-excel']],
                         extensionsMessage: 'Veuillez choisir un fichier CSV valide.',
                     ),
                 ],
@@ -106,12 +173,13 @@ class DashboardController extends AbstractDashboardController
             $builder->add('guild', ChoiceType::class, [
                 'label' => 'Guilde',
                 'choices' => $choices,
+                'attr' => ['class' => 'form-select mb-3'],
                 'placeholder' => 'Sélectionnez une guilde',
                 'invalid_message' => 'La guilde sélectionnée n’est pas autorisée.',
                 'constraints' => [new Assert\NotBlank(message: 'Veuillez choisir une guilde.')],
             ]);
         }
-        $form = $builder->add('submit', SubmitType::class, ['label' => 'Importer'])->getForm();
+        $form = $builder->add('submit', SubmitType::class, ['label' => 'Importer', 'attr' => ['class' => 'btn btn-primary mt-3']])->getForm();
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {

@@ -22,13 +22,13 @@ final class DateApiTest extends ApiTestCase
         $this->authenticate($this->createUser('date-filter@test.fr'));
         $before = $this->createDate();
         $before->setTitle('Before');
-        $before->setDate(new \DateTime('2030-01-15T12:00:00+00:00'));
+        $before->setDateDebut(new \DateTime('2030-01-15T12:00:00+00:00'));
         $within = $this->createDate();
         $within->setTitle('Within');
-        $within->setDate(new \DateTime('2030-02-15T12:00:00+00:00'));
+        $within->setDateDebut(new \DateTime('2030-02-15T12:00:00+00:00'));
         $after = $this->createDate();
         $after->setTitle('After');
-        $after->setDate(new \DateTime('2030-03-15T12:00:00+00:00'));
+        $after->setDateDebut(new \DateTime('2030-03-15T12:00:00+00:00'));
         $this->em->flush();
 
         $this->request('GET', '/api/dates?date[after]=2030-02-01&date[before]=2030-02-28');

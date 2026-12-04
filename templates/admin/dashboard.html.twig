@@ -1,87 +1,92 @@
 {% extends '@EasyAdmin/page/content.html.twig' %}
 
+{% block content_title %}Tableau de bord{% endblock %}
+
 {% block content %}
-<div id="layoutSidenav_content">
-    <main>
-        <div class="container-fluid px-4">
-            <h1 class="mt-4">Dashboard</h1>
-            <ol class="breadcrumb mb-4">
-                <li class="breadcrumb-item active">Dashboard</li>
-            </ol>
+    <div class="container-fluid px-0">
+        <p class="text-muted">Retrouvez ici l’activité des guildes que vous gérez.</p>
+
+        {% if guilds is empty %}
+            <div class="alert alert-info" role="status">
+                Vous ne gérez aucune guilde. Contactez un administrateur pour obtenir l’accès à une association.
+            </div>
+        {% else %}
+            <section aria-labelledby="guilds-heading" class="mb-4">
+                <h2 id="guilds-heading" class="h4">Vos guildes</h2>
+                <div class="row">
+                    {% for id, guild in guilds %}
+                        <div class="col-md-6 col-xl-4 mb-3">
+                            <div class="card h-100">
+                                <div class="card-body">
+                                    <h3 class="h5 card-title">{{ guild.name }}</h3>
+                                    <p class="text-muted small">Identifiant : {{ id }}</p>
+                                    <dl class="mb-0">
+                                        <div class="d-flex justify-content-between"><dt>Solde de points attribués</dt><dd>{{ guild.points|replace({'.': ','}) }}</dd></div>
+                                        <div class="d-flex justify-content-between"><dt>Élèves ayant reçu des points</dt><dd>{{ guild.recipients }}</dd></div>
+                                        <div class="d-flex justify-content-between"><dt>Attributions</dt><dd>{{ guild.assignments }}</dd></div>
+                                    </dl>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+                <p class="text-muted small">Les soldes incluent les points négatifs. Les élèves sont comptés une fois par guilde.</p>
+            </section>
+
+            <section aria-labelledby="actions-heading" class="mb-4">
+                <h2 id="actions-heading" class="h4">Actions rapides</h2>
+                <div class="d-flex flex-wrap gap-2">
+                    <a class="btn btn-primary" href="{{ path('admin_points_import') }}">Importer des points CSV</a>
+                    <a class="btn btn-outline-primary" href="{{ path('admin_point_crud_v2_index') }}">Consulter les points</a>
+                    <a class="btn btn-outline-primary" href="{{ path('admin_point_crud_v2_new') }}">Ajouter des points</a>
+                </div>
+            </section>
+
             <div class="row">
-                <div class="col-xl-3 col-md-6">
-                    <div class="card bg-primary text-white mb-4">
-                        <div class="card-body">Primary Card</div>
-                        <div class="card-footer d-flex align-items-center justify-content-between">
-                            <a class="small text-white stretched-link" href="#">View Details</a>
-                            <div class="small text-white">
-                                <i class="fas fa-angle-right"></i>
-                            </div>
+                <section aria-labelledby="recent-heading" class="col-xl-8 mb-4">
+                    <h2 id="recent-heading" class="h4">Dernières attributions</h2>
+                    {% if recent_points is empty %}
+                        <p>Aucune attribution de points pour vos guildes.</p>
+                    {% else %}
+                        <div class="table-responsive">
+                            <table class="table">
+                                <thead><tr><th>Date</th><th>Élève</th><th>Guilde</th><th>Points</th><th>Raison</th></tr></thead>
+                                <tbody>
+                                    {% for point in recent_points %}
+                                        <tr>
+                                            <td>{{ point.date|date('d/m/Y H:i') }}</td>
+                                            <td>{{ point.user.prenom }} {{ point.user.nom }}</td>
+                                            <td>{{ guilds[point.guildId].name }} ({{ point.guildId }})</td>
+                                            <td>{{ point.points|replace({'.': ','}) }}</td>
+                                            <td>{{ point.reason ?: 'Non renseignée' }}</td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
                         </div>
-                    </div>
-                </div>
-                <div class="col-xl-3 col-md-6">
-                    <div class="card bg-warning text-white mb-4">
-                        <div class="card-body">Warning Card</div>
-                        <div class="card-footer d-flex align-items-center justify-content-between">
-                            <a class="small text-white stretched-link" href="#">View Details</a>
-                            <div class="small text-white">
-                                <i class="fas fa-angle-right"></i>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-xl-3 col-md-6">
-                    <div class="card bg-success text-white mb-4">
-                        <div class="card-body">Success Card</div>
-                        <div class="card-footer d-flex align-items-center justify-content-between">
-                            <a class="small text-white stretched-link" href="#">View Details</a>
-                            <div class="small text-white">
-                                <i class="fas fa-angle-right"></i>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-xl-3 col-md-6">
-                    <div class="card bg-danger text-white mb-4">
-                        <div class="card-body">Danger Card</div>
-                        <div class="card-footer d-flex align-items-center justify-content-between">
-                            <a class="small text-white stretched-link" href="#">View Details</a>
-                            <div class="small text-white">
-                                <i class="fas fa-angle-right"></i>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                        <p class="text-muted small">Les 10 dernières attributions de vos guildes.</p>
+                    {% endif %}
+                </section>
+                <section aria-labelledby="dates-heading" class="col-xl-4 mb-4">
+                    <h2 id="dates-heading" class="h4">Prochaines sessions</h2>
+                    {% if upcoming_dates is empty %}
+                        <p>Aucune session à venir pour vos guildes.</p>
+                    {% else %}
+                        <ul class="list-group">
+                            {% for session in upcoming_dates %}
+                                <li class="list-group-item">
+                                    <strong>{{ session.title }}</strong><br>
+                                    {{ session.dateDebut|date('d/m/Y H:i') }}<br>
+                                    {% if session.dateFin is not null %}{{ session.dateFin|date('d/m/Y H:i') }}<br>{% endif %}
+
+                                    <span class="text-muted">{{ guilds[session.guildId].name }} ({{ session.guildId }})</span>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                        <p class="text-muted small mt-2">Les 5 prochaines sessions de vos guildes.</p>
+                    {% endif %}
+                </section>
             </div>
-            <div class="row">
-                {# <div class="col-xl-6">
-                <div class="card mb-4">
-                    <div class="card-header">
-                        <i class="fas fa-chart-area me-1"></i>
-                        Area Chart Example
-                    </div>
-                    <div class="card-body">
-                        <canvas id="myAreaChart" width="100%" height="40"></canvas>
-                    </div>
-                </div>
-            </div>
-                <div class="col-xl-6">
-                    <div class="card mb-4">
-                        <div class="card-header">
-                            <i class="fas fa-chart-bar me-1"></i>
-                            Bar Chart Example
-                        </div>
-                        <div class="card-body">
-                            <canvas id="myBarChart" width="100%" height="40"></canvas>
-                        </div>
-                    </div>
-                </div> #}
-            </div>
-        </div>
-    </main>
-</div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/2.8.0/Chart.min.js" crossorigin="anonymous"></script>
-<script src={{asset("js/chart-area-demo.js")}}></script>
-<script src={{asset("js/chart-bar-demo.js")}}></script>
-</body></html>{% endblock %}
+        {% endif %}
+    </div>
+{% endblock %}

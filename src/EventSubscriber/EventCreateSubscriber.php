@@ -36,7 +36,7 @@ class EventCreateSubscriber implements EventSubscriberInterface
         $date = new Date();
         $date->setTitle($entity->getName());
         $date->setDescription($entity->getDescription());
-        $date->setDate($entity->getDate());
+        $date->setDateDebut($entity->getDate());
         $date->setDistanciel(false);
         $date->setGuildId(PointCrudController::GUILD_ID);
         $this->em->persist($date);
@@ -54,7 +54,7 @@ class EventCreateSubscriber implements EventSubscriberInterface
         if ($date) {
             $date->setTitle($entity->getName());
             $date->setDescription($entity->getDescription());
-            $date->setDate($entity->getDate());
+            $date->setDateDebut($entity->getDate());
             $this->em->persist($date);
             $this->em->flush();
         }

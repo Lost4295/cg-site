@@ -24,7 +24,7 @@ class DateCrudController extends AbstractCrudController
 
             // defines the initial sorting applied to the list of entities
             // (user can later change this sorting by clicking on the table columns)
-            ->setDefaultSort(['date' => 'DESC']);
+            ->setDefaultSort(['dateDebut' => 'DESC']);
     }
 
     /*
