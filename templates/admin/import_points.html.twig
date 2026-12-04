@@ -1,0 +1,23 @@
+{% extends '@EasyAdmin/page/content.html.twig' %}
+
+{% block content %}
+    <h1>Importer des points</h1>
+    <p>
+        Utilisez le <a href="{{ path('admin_points_import_template') }}">modèle CSV</a> en UTF-8,
+        avec le séparateur point-virgule et les colonnes dans l’ordre indiqué.
+        Les points peuvent être négatifs ou décimaux. La raison est facultative.
+    </p>
+    <p>
+        L’e-mail est recherché en priorité ; s’il est absent ou inconnu, le nom et le prénom sont utilisés.
+        Si un utilisateur est introuvable ou si plusieurs comptes correspondent au nom, l’import entier est annulé.
+        Maximum : 500 lignes et 1 Mo.
+    </p>
+    {% if guild_name %}
+        <p>Guilde : {{ guild_name }}</p>
+    {% endif %}
+    {% if no_guild %}
+        <p>Vous ne gérez aucune guilde. Contactez un administrateur pour en obtenir l’accès.</p>
+    {% else %}
+        {{ form(form) }}
+    {% endif %}
+{% endblock %}

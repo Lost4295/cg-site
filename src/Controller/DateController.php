@@ -41,8 +41,8 @@ final class DateController extends AbstractController
             $array[] = [
                         "id"=> $date->getId(),
                         "title"=> $date->getTitle().(' ('.($date->isDistanciel()?'Distanciel':'Présentiel').')'),
-                        "start"=> $date->getDate()->format("Y-m-d H:i:s"),
-                        "end"=> $date->getDate()->modify('+6 hours')->format("c"),
+                        "start"=> $date->getDateDebut()->format("Y-m-d H:i:s"),
+                        "end"=> $date->getDateDebut()->modify('+6 hours')->format("c"),
                         "rendering"=> 'background',
                         "color"=> $color,
                         "backgroundColor"=> $color

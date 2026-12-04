@@ -19,8 +19,11 @@ use ApiPlatform\OpenApi\Model\Response as OpenApiResponse;
 use App\Repository\DateRepository;
 use ArrayObject;
 use DateTime;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use Doctrine\ORM\Tools\Console\Command\ClearCache\CollectionRegionCommand;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -52,7 +55,8 @@ use Symfony\Component\Validator\Constraints as Assert;
                                     'id' => ['type' => 'integer'],
                                     'title' => ['type' => 'string'],
                                     'description' => ['type' => 'string'],
-                                    'date' => ['type' => 'string', 'format' => 'date-time'],
+                                    'date_debut' => ['type' => 'string', 'format' => 'date-time'],
+                                    'date_fin' => ['type' => 'string', 'format' => 'date-time'],
                                     'distanciel' => ['type' => 'boolean'],
                                     'guild_id' => ['type' => 'string'],
                                 ],
@@ -63,7 +67,7 @@ use Symfony\Component\Validator\Constraints as Assert;
                                 'id' => 1,
                                 'title' => 'Titre de la date',
                                 'description' => 'Description de la date',
-                                'date' => '2026-10-26T10:55:01.167Z',
+                                'date_debut' => '2026-10-26T10:55:01.167Z',
                                 'distanciel' => true,
                                 'guild_id' => '1A1',
                             ],
@@ -117,7 +121,7 @@ use Symfony\Component\Validator\Constraints as Assert;
                                 'id' => 1,
                                 'title' => 'Soirée jeux de société',
                                 'description' => 'Une soirée conviviale autour de jeux.',
-                                'date' => '2030-01-01T18:00:00+00:00',
+                                'date_debut' => '2030-01-01T18:00:00+00:00',
                                 'distanciel' => false,
                                 'guild_id' => '1411453838774370397',
                             ],
@@ -125,7 +129,7 @@ use Symfony\Component\Validator\Constraints as Assert;
                                 'id' => 2,
                                 'title' => 'Réunion en ligne',
                                 'description' => 'Réunion mensuelle de l’association.',
-                                'date' => '2030-01-15T19:00:00+00:00',
+                                'date_debut' => '2030-01-15T19:00:00+00:00',
                                 'distanciel' => true,
                                 'guild_id' => '1411453838774370397',
                             ],
@@ -222,7 +226,6 @@ class Date
         description: "Titre de l'événement ou de la session (255 caractères maximum).",
         example: 'Soirée jeux de société',
     )]
-
     private ?string $title = null;
 
     #[ORM\Column(type: Types::TEXT)]
@@ -238,10 +241,17 @@ class Date
     #[Groups(['user:read'])]
     #[Assert\NotBlank(message: 'Date cannot be blank.')]
     #[ApiProperty(
-        description: "Date et heure de l'événement, au format ISO 8601.",
+        description: "Date et heure de début de l'événement, au format ISO 8601.",
         example: '2030-01-01T18:00:00+00:00',
     )]
-    private ?DateTime $date = null;
+    private ?DateTime $dateDebut = null;
+
+    #[Groups(['user:read'])]
+    #[ApiProperty(
+        description: "Date et heure de fin de l'événement, au format ISO 8601.",
+        example: '2030-01-01T18:00:00+00:00',
+    )]
+    private ?DateTime $dateFin = null;
 
     #[ORM\Column]
     #[Groups(['user:read'])]
@@ -257,7 +267,7 @@ class Date
     #[ApiProperty(
         description: "Participation associée à cette date : permet de suivre la présence des utilisateurs à l'événement.",
     )]
-    private ?Participation $participations = null;
+    private Collection $participations;
 
     #[ORM\Column(type: 'string', length: 50)]
     #[Groups(['user:read'])]
@@ -270,6 +280,10 @@ class Date
     private string $guild_id;
 
 
+    public function __construct()
+    {
+        $this->participations = new ArrayCollection();
+    }
 
     public function getId(): ?int
     {
@@ -300,14 +314,14 @@ class Date
         return $this;
     }
 
-    public function getDate(): ?DateTime
+    public function getDateDebut(): ?DateTime
     {
-        return $this->date;
+        return $this->dateDebut;
     }
 
-    public function setDate(DateTime $date): static
+    public function setDateDebut(DateTime $dateDebut): static
     {
-        $this->date = $date;
+        $this->dateDebut = $dateDebut;
 
         return $this;
     }
@@ -324,22 +338,19 @@ class Date
         return $this;
     }
 
-    public function getParticipations(): ?Participation
+    public function getParticipations(): ?Collection
     {
         return $this->participations;
     }
 
-    public function setParticipations(Participation $participations): static
+    public function setParticipations(Collection $participations): static
     {
-        // set the owning side of the relation if necessary
-        if ($participations->getDate() !== $this) {
-            $participations->setDate($this);
-        }
 
         $this->participations = $participations;
 
         return $this;
     }
+
     #[Groups(['user:write'])]
     public function getGuildId(): string
     {
@@ -349,5 +360,15 @@ class Date
     public function setGuildId(string $guild_id): void
     {
         $this->guild_id = $guild_id;
+    }
+
+    public function getDateFin(): ?DateTime
+    {
+        return $this->dateFin;
+    }
+
+    public function setDateFin(?DateTime $dateFin): void
+    {
+        $this->dateFin = $dateFin;
     }
 }

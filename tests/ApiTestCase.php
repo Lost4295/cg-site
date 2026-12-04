@@ -77,7 +77,7 @@ abstract class ApiTestCase extends WebTestCase
         $date = (new Date())
             ->setTitle('Soiree')
             ->setDescription('Description')
-            ->setDate(new \DateTime('2030-01-01'))
+            ->setDateDebut(new \DateTime('2030-01-01'))
             ->setDistanciel(false);
         $date->setGuildId($guildId);
         $this->em->persist($date);
